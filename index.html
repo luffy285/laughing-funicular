@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111410">
+    <meta name="description" content="Explore the Ashen Reach, hunt through a forgotten dungeon, and face the Hollow King.">
+    <title>ASHEN REACH — A dark fantasy adventure</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Unbounded:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Ashen Reach home">
+          <span class="brand-mark">A</span>
+          <span class="brand-name">ASHEN <span>REACH</span><small>AN ADVENTURE IN THE DARK</small></span>
+        </a>
+        <div class="topbar-right">
+          <span class="world-status"><i></i><span id="region-label">THE ASHEN REACH</span></span>
+          <button class="icon-button" id="sound-button" aria-label="Toggle sound" title="Toggle sound">♫</button>
+          <button class="icon-button" id="help-button" aria-label="Controls">?</button>
+        </div>
+      </header>
+
+      <section class="game-layout" aria-label="Ashen Reach game">
+        <aside class="side-panel left-panel">
+          <div class="panel-heading"><span>THE WAYFARER</span><span class="live-dot"></span></div>
+          <div class="portrait-wrap"><div class="portrait" aria-hidden="true"><span>♟</span></div><div><span class="eyebrow">LAST OF THE</span><strong>GREY WARDENS</strong></div></div>
+          <div class="stat-block"><div class="stat-label"><span>VITALITY</span><span id="health-value">100 / 100</span></div><div class="meter health-meter"><span id="health-bar"></span></div></div>
+          <div class="stat-block"><div class="stat-label"><span>STAMINA</span><span id="stamina-value">100 / 100</span></div><div class="meter stamina-meter"><span id="stamina-bar"></span></div></div>
+          <div class="stat-block"><div class="stat-label"><span>SOUL SHARDS</span><span id="souls-value">0</span></div></div>
+          <div class="stat-block renown-block"><div class="stat-label"><span>RENOWN <b id="level-value">I</b></span><span id="xp-value">0 / 10</span></div><div class="meter xp-meter"><span id="xp-bar"></span></div></div>
+          <div class="panel-divider"></div>
+          <div class="section-title">EQUIPMENT <span>01 — 06</span></div>
+          <div class="equipment-list">
+            <button class="equipment active" data-slot="0"><span class="equip-icon sword-icon">⚔</span><span><b>RUSTFANG</b><small>Warden's straight sword</small></span><kbd>1</kbd></button>
+            <button class="equipment" data-slot="1"><span class="equip-icon axe-icon">⚒</span><span><b>GRAVE CLEAVER</b><small>Heavy · high impact</small></span><kbd>2</kbd></button>
+            <button class="equipment" data-slot="2"><span class="equip-icon spear-icon">⟶</span><span><b>THORN SPEAR</b><small>Long reach · quick</small></span><kbd>3</kbd></button>
+            <button class="equipment" data-slot="3"><span class="equip-icon dagger-icon">⚔</span><span><b>SHADOW DAGGER</b><small>Fast · crit chance</small></span><kbd>4</kbd></button>
+            <button class="equipment" data-slot="4"><span class="equip-icon hammer-icon">⚒</span><span><b>MOURNFUL HAMMER</b><small>Crushing · stun</small></span><kbd>5</kbd></button>
+            <button class="equipment" data-slot="5"><span class="equip-icon bow-icon">⟶</span><span><b>ASHEN LONGBOW</b><small>Ranged · charge</small></span><kbd>6</kbd></button>
+            <div class="equipment shield-equipment"><span class="equip-icon shield-icon">⬟</span><span><b>IRONBARK SHIELD</b><small>Hold to guard</small></span><kbd>F</kbd></div>
+          </div>
+          <div class="panel-divider"></div>
+          <div class="section-title">YOUR PURPOSE</div>
+          <div class="quest-card"><span class="quest-marker">✦</span><div><b id="quest-title">A KING IN THE DARK</b><p id="quest-description">Find the old stone gate. Something stirs below.</p></div></div>
+          <div class="quest-progress"><span id="quest-progress"></span></div>
+          <div class="map-card"><div class="map-header"><span>FIELD NOTES</span><span id="map-coordinates">—</span></div><canvas id="minimap" width="116" height="84" aria-label="Minimap"></canvas><div class="map-legend"><span>✦ YOU</span><span>◆ GATE</span></div></div>
+          <div class="sidebar-footer">A SHARD OF A WORLD, REMEMBERED.</div>
+        </aside>
+
+        <section class="world-frame">
+          <div class="world-topline"><span id="location-title">THE WHISPERING FEN</span><span id="day-label">DUSK · DAY 01</span></div>
+          <div class="canvas-wrap">
+            <canvas id="game" aria-label="Game world"></canvas>
+            <div class="vignette" aria-hidden="true"></div>
+            <div class="boss-hud hidden" id="boss-hud"><div><span class="boss-eyebrow">ANCIENT ONE</span><span class="boss-name">THE HOLLOW KING</span></div><div class="boss-meter"><span id="boss-bar"></span></div></div>
+            <div class="combat-readout hidden" id="combat-readout"><span id="combo-value">2</span><b>CHAIN</b></div>
+            <div class="interaction-prompt hidden" id="interaction-prompt">E &nbsp; DESCEND INTO THE DROWNED CRYPT</div>
+            <div class="toast hidden" id="toast"></div>
+            <div class="screen-overlay" id="start-screen">
+              <div class="overlay-content">
+                <span class="chapter-tag">A TALE FROM THE ASHEN REACH</span>
+                <h1>THE DARK<br><em>REMAINS.</em></h1>
+                <p>The old roads have gone quiet. Beyond the fen, a forgotten king waits beneath the earth.</p>
+                <button class="primary-button" id="start-button"><span>ENTER THE REACH</span><span>↗</span></button>
+                <div class="overlay-meta"><span>WASD MOVE</span><span>·</span><span>CLICK ATTACK</span><span>·</span><span>E INTERACT</span></div>
+              </div>
+              <div class="overlay-art" aria-hidden="true"><span>✳</span><span>✦</span><span>†</span></div>
+            </div>
+            <div class="screen-overlay ending-screen hidden" id="ending-screen">
+              <div class="overlay-content">
+                <span class="chapter-tag">THE DUNGEON FALLS SILENT</span>
+                <h1>THE KING<br><em>IS GONE.</em></h1>
+                <p>For the first time in a hundred years, the dark beneath the Reach has let go.</p>
+                <button class="primary-button" id="again-button"><span>RETURN TO THE REACH</span><span>↗</span></button>
+              </div>
+              <div class="overlay-art" aria-hidden="true"><span>✳</span><span>✦</span><span>†</span></div>
+            </div>
+            <div class="touch-controls" aria-label="Touch controls">
+              <div class="dpad"><button data-move="up">▲</button><div><button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button></div></div>
+              <div class="touch-actions"><button data-action="guard">GUARD</button><button data-action="attack" class="attack-touch">STRIKE</button><button data-action="roll">ROLL</button><button data-action="interact">USE</button></div>
+            </div>
+          </div>
+          <div class="world-footer"><span><i class="compass">✳</i> THE LAND REMEMBERS EVERY FOOTSTEP</span><span id="world-hint">FOLLOW THE OLD STONE ROAD EAST</span></div>
+        </section>
+
+        <aside class="side-panel right-panel">
+          <div class="panel-heading"><span>THE FIELD GUIDE</span><span class="guide-icon">⌖</span></div>
+          <div class="guide-intro"><span class="eyebrow">KNOWN LANDS</span><h2>FAR FROM<br>THE EMBER.</h2><p>Walk the old roads. The world does not end at the edge of the map.</p></div>
+          <div class="location-list">
+            <div class="location-item current"><span class="location-symbol">⌁</span><div><b>WHISPERING FEN</b><small id="fen-state">Your trail begins here</small></div><i></i></div>
+            <div class="location-item"><span class="location-symbol">♧</span><div><b>BLACKPINE WILD</b><small>Where the trees drink light</small></div></div>
+            <div class="location-item"><span class="location-symbol">⌂</span><div><b>THE SUNKEN CHAPEL</b><small>Ruins claimed by the fen</small></div></div>
+            <div class="location-item"><span class="location-symbol">◇</span><div><b>DROWNED CRYPT</b><small id="crypt-state">A sealed door beneath the earth</small></div></div>
+          </div>
+          <div class="panel-divider"></div>
+          <div class="section-title">MASTERY <span id="skill-points">0</span></div>
+          <div id="skills-list" class="skills-list"></div>
+          <div class="panel-divider"></div>
+          <div class="section-title">FIELDCRAFT</div>
+          <div class="tip"><span>✦</span><p><b>KEEP YOUR GUARD.</b> A shield can turn a killing blow, but it costs stamina.</p></div>
+          <div class="tip"><span>✦</span><p><b>WATCH THEIR FEET.</b> Enemies telegraph attacks. Roll clear, then strike.</p></div>
+          <div class="tip"><span>✦</span><p><b>LEAVE NO ASH.</b> Fallen creatures may leave soul shards behind.</p></div>
+          <div class="tip"><span>✦</span><p><b>DOUBLE-TAP MOVE.</b> With Ashen Walk, dash through danger.</p></div>
+          <div class="controls-card"><div class="controls-title">FIELD CONTROLS <button id="controls-toggle" aria-label="Show controls">↗</button></div><div class="controls-grid"><kbd>WASD</kbd><span>MOVE</span><kbd>CLICK</kbd><span>STRIKE</span><kbd>SPACE</kbd><span>ROLL</span><kbd>E</kbd><span>INTERACT</span></div></div>
+          <div class="sidebar-footer">NO SAFE ROAD LEADS HOME.</div>
+        </aside>
+      </section>
+      <footer class="site-footer"><span>© ASHEN REACH · THE OLD WORLD IS NOT DONE WITH YOU</span><span>EVERY ENDING BEGINS WITH A STEP</span></footer>
+    </main>
+    <div class="modal hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title"><div class="modal-card"><button id="close-help" class="modal-close" aria-label="Close">×</button><span class="chapter-tag">SURVIVE THE REACH</span><h2 id="help-title">FIELD CONTROLS</h2><div class="help-grid"><kbd>W A S D</kbd><span>Move through the world</span><kbd>LEFT CLICK / J</kbd><span>Attack with your equipped weapon</span><kbd>RIGHT CLICK / F</kbd><span>Raise your shield to block</span><kbd>SPACE / SHIFT</kbd><span>Dodge roll (costs stamina)</span><kbd>1 / 2 / 3 / 4 / 5 / 6</kbd><span>Switch weapons</span><kbd>DOUBLE-TAP MOVE</kbd><span>Dash (requires Ashen Walk skill)</span><kbd>E</kbd><span>Enter the crypt, archives, or chapel</span></div><p>Defeat the Hollow King to lift the curse on the Reach. Spend soul shards on mastery.</p></div></div>
+    <script src="game.js"></script>
+  </body>
+</html>
