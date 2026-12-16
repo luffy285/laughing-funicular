@@ -1,0 +1,42 @@
+{
+  "name": "ashen-reach",
+  "version": "1.0.0",
+  "description": "A dark fantasy adventure game - explore the Ashen Reach, hunt through a forgotten dungeon, and face the Hollow King",
+  "type": "module",
+  "main": "dist/ashen-reach.umd.js",
+  "module": "dist/ashen-reach.es.js",
+  "browser": "dist/ashen-reach.umd.js",
+  "exports": {
+    ".": {
+      "import": "./dist/ashen-reach.es.js",
+      "require": "./dist/ashen-reach.umd.js",
+      "browser": "./dist/ashen-reach.umd.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "game",
+    "browser",
+    "canvas",
+    "dark-fantasy",
+    "roguelike"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "vite": "^5.0.0",
+    "vitest": "^1.0.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}

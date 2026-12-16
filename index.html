@@ -57,6 +57,7 @@
           <div class="canvas-wrap">
             <canvas id="game" aria-label="Game world"></canvas>
             <div class="vignette" aria-hidden="true"></div>
+            <div class="crosshair hidden" id="crosshair" aria-hidden="true">+</div>
             <div class="boss-hud hidden" id="boss-hud"><div><span class="boss-eyebrow">ANCIENT ONE</span><span class="boss-name">THE HOLLOW KING</span></div><div class="boss-meter"><span id="boss-bar"></span></div></div>
             <div class="combat-readout hidden" id="combat-readout"><span id="combo-value">2</span><b>CHAIN</b></div>
             <div class="interaction-prompt hidden" id="interaction-prompt">E &nbsp; DESCEND INTO THE DROWNED CRYPT</div>
@@ -113,6 +114,6 @@
       <footer class="site-footer"><span>© ASHEN REACH · THE OLD WORLD IS NOT DONE WITH YOU</span><span>EVERY ENDING BEGINS WITH A STEP</span></footer>
     </main>
     <div class="modal hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title"><div class="modal-card"><button id="close-help" class="modal-close" aria-label="Close">×</button><span class="chapter-tag">SURVIVE THE REACH</span><h2 id="help-title">FIELD CONTROLS</h2><div class="help-grid"><kbd>W A S D</kbd><span>Move through the world</span><kbd>LEFT CLICK / J</kbd><span>Attack with your equipped weapon</span><kbd>RIGHT CLICK / F</kbd><span>Raise your shield to block</span><kbd>SPACE / SHIFT</kbd><span>Dodge roll (costs stamina)</span><kbd>1 / 2 / 3 / 4 / 5 / 6</kbd><span>Switch weapons</span><kbd>DOUBLE-TAP MOVE</kbd><span>Dash (requires Ashen Walk skill)</span><kbd>E</kbd><span>Enter the crypt, archives, or chapel</span></div><p>Defeat the Hollow King to lift the curse on the Reach. Spend soul shards on mastery.</p></div></div>
-    <script src="game.js"></script>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

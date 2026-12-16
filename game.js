@@ -168,42 +168,69 @@
         if (attempts < 30) {
           const roll = hash(i, 999);
           let type = roll < 0.3 ? "wolf" : roll < 0.55 ? "hollow" : roll < 0.75 ? "wraith" : roll < 0.9 ? "berserker" : "shade";
-          enemies.push(makeEnemy(type, x, y, 1));
+          enemies.push(makeEnemy(type, x, y, 1 + (difficulty === "hard" ? 0.2 : 0)));
         }
       }
     } else if (area === "dungeon") {
-      enemies.push(makeEnemy("hollow", 34 * TILE, 34 * TILE, 1.2));
+      enemies.push(makeEnemy("hollow", 34 * TILE, 34 * TILE, 1.25));
       enemies.push(makeEnemy("wraith", 66 * TILE, 40 * TILE, 1.2));
-      enemies.push(makeEnemy("wolf", 40 * TILE, 49 * TILE, 1.4));
+      enemies.push(makeEnemy("wolf", 40 * TILE, 49 * TILE, 1.45));
       enemies.push(makeEnemy("hollow", 58 * TILE, 48 * TILE, 1.25));
-      enemies.push(makeEnemy("sentinel", 50 * TILE, 34 * TILE, 1.3));
-      enemies.push(makeEnemy("shade", 30 * TILE, 55 * TILE, 1.2));
+      enemies.push(makeEnemy("sentinel", 50 * TILE, 34 * TILE, 1.4));
+      enemies.push(makeEnemy("shade", 30 * TILE, 55 * TILE, 1.3));
     } else if (area === "archives") {
-      enemies.push(makeEnemy("sentinel", 35 * TILE, 30 * TILE, 1.4));
-      enemies.push(makeEnemy("sentinel", 65 * TILE, 30 * TILE, 1.4));
-      enemies.push(makeEnemy("shade", 50 * TILE, 45 * TILE, 1.3));
-      enemies.push(makeEnemy("berserker", 30 * TILE, 55 * TILE, 1.5));
-      enemies.push(makeEnemy("wraith", 70 * TILE, 55 * TILE, 1.3));
+      enemies.push(makeEnemy("sentinel", 35 * TILE, 30 * TILE, 1.5));
+      enemies.push(makeEnemy("sentinel", 65 * TILE, 30 * TILE, 1.5));
+      enemies.push(makeEnemy("shade", 50 * TILE, 45 * TILE, 1.4));
+      enemies.push(makeEnemy("berserker", 30 * TILE, 55 * TILE, 1.6));
+      enemies.push(makeEnemy("wraith", 70 * TILE, 55 * TILE, 1.4));
     }
   }
   function makeEnemy(type, x, y, scale = 1) {
-    const bases = {
-      wolf: { health: 47, speed: 38, damage: 13, color: "#5b5143", telegraph: 430 },
-      wraith: { health: 58, speed: 24, damage: 11, color: "#8a8b8b", telegraph: 630 },
-      hollow: { health: 66, speed: 20, damage: 11, color: "#555749", telegraph: 630 },
-      berserker: { health: 85, speed: 28, damage: 18, color: "#7a3a3a", telegraph: 350 },
-      shade: { health: 42, speed: 32, damage: 14, color: "#4a3a5a", telegraph: 500 },
-      sentinel: { health: 120, speed: 16, damage: 22, color: "#5a5a6a", telegraph: 800 }
+    const enemySpec = {
+      // Wolf: Pack hunter, flanking behavior
+      wolf: {
+        health: 52, speed: 42, damage: 14, color: "#5b5143", telegraph: 400,
+        behavior: "pack", abilities: ["flank"]
+      },
+      // Hollow: Relentless swarmer, basic but numerous
+      hollow: {
+        health: 72, speed: 22, damage: 12, color: "#555749", telegraph: 600,
+        behavior: "swarm", abilities: []
+      },
+      // Wraith: Ethereal, teleporting, hard to hit
+      wraith: {
+        health: 62, speed: 26, damage: 12, color: "#8a8b8b", telegraph: 620,
+        behavior: "ethereal", abilities: ["teleport"]
+      },
+      // Berserker: High damage, enrages when low health
+      berserker: {
+        health: 92, speed: 32, damage: 20, color: "#7a3a3a", telegraph: 320,
+        behavior: "berserk", abilities: ["enrage", "rush"]
+      },
+      // Shade: Fast, teleporting, critical hits
+      shade: {
+        health: 46, speed: 36, damage: 15, color: "#4a3a5a", telegraph: 480,
+        behavior: "assassin", abilities: ["teleport", "crit"]
+      },
+      // Sentinel: Tanky, shields, slow but deadly
+      sentinel: {
+        health: 130, speed: 18, damage: 24, color: "#5a5a6a", telegraph: 750,
+        behavior: "tank", abilities: ["shield", "stomp"]
+      }
     };
-    const b = bases[type];
+    const spec = enemySpec[type] || enemySpec.wolf;
     return {
       id: Math.random(), type, x, y, homeX: x, homeY: y,
-      health: b.health * scale, maxHealth: b.health * scale,
-      speed: b.speed * (area === "dungeon" ? 1.05 : area === "archives" ? 1.1 : 1),
-      damage: b.damage, color: b.color, telegraphTime: b.telegraph,
+      health: spec.health * scale, maxHealth: spec.health * scale,
+      speed: spec.speed * (area === "dungeon" ? 1.05 : area === "archives" ? 1.1 : 1),
+      damage: spec.damage, color: spec.color, telegraphTime: spec.telegraph,
+      behavior: spec.behavior,
+      abilities: spec.abilities,
       attack: 0, cooldown: 400 + Math.random() * 800, telegraph: 0,
       phase: Math.random() * 5, dead: false, hitFlash: 0, direction: 0,
-      special: 0, shielded: false, teleportTimer: 0
+      special: 0, shielded: false, shieldTimer: 0, teleportTimer: 0,
+      enraged: false, combo: 0
     };
   }
   seededEnemies();
@@ -418,6 +445,26 @@
     player.attackHit.add(target.id || "boss");
     let finalDamage = Math.floor((damage + (player.combo >= 5 ? Math.floor(player.combo / 5) : 0)) * player.damageMult);
     let isCrit = false;
+    // Sentinel shield - absorb damage while active
+    if (target.type === "sentinel") {
+      if (target.shieldTimer > 0) {
+        finalDamage = Math.floor(finalDamage * 0.35);
+        target.shieldTimer = Math.max(0, target.shieldTimer - 180);
+        if (target.shieldTimer <= 0) {
+          target.shielded = false;
+          playTone(180, .12, "sawtooth");
+          for (let i = 0; i < 10; i++) particles.push({ x: target.x, y: target.y, vx: (Math.random() - .5) * 50, vy: (Math.random() - .5) * 50, life: 400, color: "#8aa" });
+        } else {
+          playTone(520, .08, "triangle");
+          for (let i = 0; i < 4; i++) particles.push({ x: target.x, y: target.y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, life: 200, color: "#8aa" });
+        }
+      } else if (target.cooldown <= 0 && Math.random() < 0.08) {
+        target.shielded = true; target.shieldTimer = 2000;
+        playTone(220, .15, "triangle");
+        for (let i = 0; i < 8; i++) particles.push({ x: target.x, y: target.y, vx: (Math.random() - .5) * 30, vy: (Math.random() - .5) * 30, life: 300, color: "#8aa" });
+        notify("The sentinel raises its ancient shield.");
+      }
+    }
     if (Math.random() < player.critChance) { finalDamage = Math.floor(finalDamage * player.critMult); isCrit = true; player.critFlash = 150; }
     target.health -= finalDamage;
     addCombo();
@@ -480,48 +527,113 @@
     }
   }
   function updateEnemies(dt) {
-    for (const e of enemies) {
+    const aliveEnemies = enemies.filter(e => !e.dead);
+    for (const e of aliveEnemies) {
       if (e.dead) continue;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.cooldown -= dt; e.attack = Math.max(0, e.attack - dt);
       e.special = Math.max(0, e.special - dt);
-      e.shielded = false;
+      e.teleportTimer = Math.max(0, e.teleportTimer - dt);
+      if (e.shieldTimer > 0) { e.shieldTimer = Math.max(0, e.shieldTimer - dt); e.shielded = e.shieldTimer > 0; }
       const dx = player.x - e.x, dy = player.y - e.y, dist = Math.hypot(dx, dy);
       const aggro = area === "dungeon" ? 220 : area === "archives" ? 250 : 160;
       if (e.telegraph > 0) {
         e.telegraph -= dt;
         if (e.telegraph <= 0) {
-          if (dist < 45) {
-            let dmg = e.damage;
-            if (e.type === "berserker") dmg = Math.floor(dmg * 1.3);
-            if (e.type === "sentinel") dmg = Math.floor(dmg * 1.2);
-            damagePlayer(dmg);
+          let dmg = e.damage;
+          if (e.type === "berserker") dmg = Math.floor(dmg * (e.enraged ? 1.5 : 1.3));
+          if (e.type === "sentinel") {
+            dmg = Math.floor(dmg * 1.2);
+            if (e.shieldTimer <= 0) { e.shielded = true; e.shieldTimer = 2000; playTone(220, .2, "triangle"); for (let i = 0; i < 8; i++) particles.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 40, vy: (Math.random() - .5) * 40, life: 300, color: "#e2b97a" }); }
           }
-          e.cooldown = e.type === "wolf" ? 1050 : e.type === "berserker" ? 900 : e.type === "sentinel" ? 1600 : 1350;
+          if (e.type === "shade") dmg = Math.floor(dmg * 1.5);
+          if (dist < 45) {
+            damagePlayer(dmg);
+            if (e.type === "wolf" && e.abilities.includes("flank")) {
+              for (const o of aliveEnemies) if (o !== e && o.type === "wolf" && o.cooldown <= 0 && Math.hypot(player.x - o.x, player.y - o.y) < 55) { o.telegraph = o.telegraphTime * 0.6; o.cooldown = 1050; }
+            }
+          }
+          const baseCD = { wolf: 1050, hollow: 1350, wraith: 1400, berserker: e.enraged ? 600 : 900, shade: 1100, sentinel: 1600 };
+          e.cooldown = baseCD[e.type] || 1350;
         }
-      } else if (dist < aggro && dist > 20 && e.attack <= 0) {
-        if (e.type === "shade" && e.teleportTimer <= 0 && dist > 60 && Math.random() < 0.002 * dt) {
-          const angle = Math.random() * Math.PI * 2;
-          const nx = player.x + Math.cos(angle) * 50, ny = player.y + Math.sin(angle) * 50;
-          if (!isBlocked(nx, ny, 6)) { e.x = nx; e.y = ny; e.teleportTimer = 3000; for (let i = 0; i < 10; i++) particles.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 40, vy: (Math.random() - .5) * 40, life: 200, color: "#b890d8" }); }
-        } else {
-          const speed = e.speed * dt / 1000, mx = dx / dist * speed, my = dy / dist * speed;
+      } else if (dist < aggro && e.attack <= 0) {
+        const speed = e.speed * dt / 1000;
+        updateEnemyBehavior(e, dx, dy, dist, speed, dt);
+      } else if (dist > aggro && area === "world") {
+        const hdx = e.homeX - e.x, hdy = e.homeY - e.y, hdist = Math.hypot(hdx, hdy);
+        if (hdist > 20) {
+          const speed = e.speed * dt / 1000 * 0.5;
+          const mx = hdx / hdist * speed, my = hdy / hdist * speed;
           if (!isBlocked(e.x + mx, e.y, 6)) e.x += mx;
           if (!isBlocked(e.x, e.y + my, 6)) e.y += my;
-          e.direction = Math.atan2(dy, dx);
         }
-      } else if (dist <= 35 && e.cooldown <= 0 && e.telegraph <= 0 && e.attack <= 0) {
-        e.telegraph = e.telegraphTime;
-        if (e.type === "berserker") { e.special = 2000; }
-        if (e.type === "sentinel") { e.shielded = true; e.shieldTimer = 2000; }
-        e.attackSeq++;
-      }
-      if (e.type !== "wolf" && e.type !== "berserker" && area === "world" && dist > 200) {
-        e.x += Math.sin(performance.now() / 1200 + e.phase) * dt * .008;
-        e.y += Math.cos(performance.now() / 1400 + e.phase) * dt * .007;
       }
     }
     for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
+  }
+  function updateEnemyBehavior(e, dx, dy, dist, speed, dt) {
+    const moveToward = (tx, ty, spd) => {
+      const mx = tx * spd, my = ty * spd;
+      if (!isBlocked(e.x + mx, e.y, 6)) e.x += mx;
+      if (!isBlocked(e.x, e.y + my, 6)) e.y += my;
+    };
+    switch (e.behavior) {
+      case "pack": // Wolf - flanking pack hunter
+        if (dist > 35) {
+          const angle = Math.atan2(dy, dx);
+          const flank = angle + (e.id * 6.28 % 2 > Math.PI ? -1.3 : 1.3);
+          const tx = (player.x + Math.cos(flank) * 40 - e.x);
+          const ty = (player.y + Math.sin(flank) * 40 - e.y);
+          const fd = Math.hypot(tx, ty);
+          if (fd > 10) moveToward(tx / fd, ty / fd, speed);
+        } else if (dist <= 35 && e.cooldown <= 0) {
+          e.telegraph = e.telegraphTime;
+        }
+        e.direction = Math.atan2(dy, dx);
+        break;
+      case "swarm": // Hollow - relentless
+        if (dist > 30) moveToward(dx / dist, dy / dist, speed);
+        else if (e.cooldown <= 0) e.telegraph = e.telegraphTime;
+        e.direction = Math.atan2(dy, dx);
+        break;
+      case "ethereal": // Wraith - phases
+        if (dist > 40) {
+          const mx = dx / dist * speed * 0.8, my = dy / dist * speed * 0.8;
+          if (!isBlocked(e.x + mx, e.y, 4)) e.x += mx;
+          if (!isBlocked(e.x, e.y + my, 4)) e.y += my;
+        } else if (e.cooldown <= 0) e.telegraph = e.telegraphTime;
+        e.direction = Math.atan2(dy, dx);
+        break;
+      case "berserk": // Berserker - enrages
+        if (e.health / e.maxHealth < 0.4 && !e.enraged) {
+          e.enraged = true; e.speed *= 1.3; e.damage = Math.floor(e.damage * 1.3); e.telegraphTime = Math.floor(e.telegraphTime * 0.7);
+          for (let i = 0; i < 12; i++) particles.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 100, vy: (Math.random() - .5) * 100, life: 400, color: "#ff4040" });
+          playTone(60, .3, "sawtooth");
+        }
+        if (dist > 35) {
+          if (e.special <= 0 && dist > 80 && dist < 250 && Math.random() < 0.001 * dt) {
+            e.special = 1500;
+            moveToward(dx / dist, dy / dist, speed * 3);
+          } else moveToward(dx / dist, dy / dist, speed);
+        } else if (e.cooldown <= 0) e.telegraph = e.telegraphTime;
+        e.direction = Math.atan2(dy, dx);
+        break;
+      case "assassin": // Shade - teleports behind
+        if (dist > 45) {
+          if (e.teleportTimer <= 0 && dist > 70 && Math.random() < 0.0015 * dt) {
+            const a = Math.atan2(dy, dx) + Math.PI + (Math.random() - 0.5) * 0.8;
+            const nx = player.x + Math.cos(a) * 35, ny = player.y + Math.sin(a) * 35;
+            if (!isBlocked(nx, ny, 6)) { e.x = nx; e.y = ny; e.teleportTimer = 2500; for (let i = 0; i < 12; i++) particles.push({ x: e.x, y: e.y, vx: (Math.random() - .5) * 50, vy: (Math.random() - .5) * 50, life: 250, color: "#b890d8" }); }
+          } else moveToward(dx / dist, dy / dist, speed);
+        } else if (e.cooldown <= 0) e.telegraph = e.telegraphTime;
+        e.direction = Math.atan2(dy, dx);
+        break;
+      case "tank": // Sentinel - slow, shields up when threatened
+        if (dist > 45) moveToward(dx / dist, dy / dist, speed * 0.7);
+        else if (e.cooldown <= 0) e.telegraph = e.telegraphTime;
+        e.direction = Math.atan2(dy, dx);
+        break;
+    }
   }
   function updateBoss(dt) {
     if (area !== "dungeon" || boss.dead) return;
@@ -693,34 +805,42 @@
       for (let tx = left; tx < right; tx++) {
         const x = tx * TILE - camX, y = ty * TILE - camY, type = terrainAt(tx, ty), r = hash(tx, ty);
         if (type === "grass") {
-          ctx.fillStyle = ["#303b2b", "#35402e", "#303a2b", "#394230"][Math.floor(r * 4)]; ctx.fillRect(x, y, TILE, TILE);
-          if (r > .72) { ctx.fillStyle = "#505341"; ctx.fillRect(x + 3 + r * 7, y + 4, 2, 2); }
-          if (r < .1) { ctx.fillStyle = "#5b5140"; ctx.fillRect(x + 10, y + 11, 2, 2); }
+          ctx.fillStyle = ["#2b3a2c", "#324532", "#2b3d30", "#364836"][Math.floor(r * 4)]; ctx.fillRect(x, y, TILE, TILE);
+          if (r > .65) { ctx.fillStyle = "#242a26"; ctx.fillRect(x + 3 + r * 7, y + 4, 2, 2); ctx.fillRect(x + 10, y + 11, 2, 2); }
+          if (r > .82) { ctx.fillStyle = "#b86cc4"; ctx.fillRect(x + 12 + r * 2, y + 12, 1, 1); }
+          if (r < .08) { ctx.fillStyle = "#e2a35a"; ctx.fillRect(x + 6, y + 13, 1, 1); }
         } else if (type === "moss") {
           ctx.fillStyle = "#3e4930"; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = "#536043"; ctx.fillRect(x + 3, y + 5, 5, 3); ctx.fillRect(x + 9, y + 10, 4, 2);
+          ctx.fillStyle = "#4a3a5a"; ctx.fillRect(x + 11, y + 3, 2, 1); ctx.fillRect(x + 1, y + 12, 2, 1);
         } else if (type === "road") {
-          ctx.fillStyle = r > .75 ? "#635b43" : "#5c553f"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#777056"; ctx.fillRect(x + (r * 11 | 0), y + (hash(ty, tx) * 11 | 0), 3, 2);
+          ctx.fillStyle = r > .75 ? "#8a734f" : "#7a6040";
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#b89c68"; ctx.fillRect(x + 2, y + 2, 5, 2); ctx.fillRect(x + 9, y + 11, 4, 2);
+          ctx.fillStyle = "#3a2c1a"; ctx.fillRect(x + 0, y + 9, 2, 1); ctx.fillRect(x + 6, y + 0, 2, 1);
+          if (r > .8) { ctx.fillStyle = "#e2b97a"; ctx.fillRect(x + 7 + r * 2, y + 6, 2, 1); }
         } else if (type === "water") {
-          ctx.fillStyle = "#263a38"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#38504a"; ctx.fillRect(x + 2 + r * 5, y + 5, 5, 1);
-          if (r > .82) { ctx.fillStyle = "#687254"; ctx.fillRect(x + 10, y + 10, 2, 2); }
+          ctx.fillStyle = "#2a263a"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#3a3250"; ctx.fillRect(x + 2 + r * 5, y + 5, 5, 1);
+          if (r > .82) { ctx.fillStyle = "#5a4a70"; ctx.fillRect(x + 10, y + 10, 2, 2); }
         } else if (type === "tree") {
-          ctx.fillStyle = "#30392a"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#1a231c"; ctx.fillRect(x + 1, y + 1, 14, 14);
-          ctx.fillStyle = "#29352a"; ctx.fillRect(x + 2, y + 2, 12, 10);
-          ctx.fillStyle = "#394433"; ctx.fillRect(x + 4, y + 3, 7, 5);
+          ctx.fillStyle = "#1a1e2a"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#161c26"; ctx.fillRect(x + 1, y + 1, 14, 14);
+          ctx.fillStyle = "#222838"; ctx.fillRect(x + 2, y + 2, 12, 10);
+          ctx.fillStyle = "#313744"; ctx.fillRect(x + 4, y + 3, 7, 5);
           ctx.fillStyle = "#4c4835"; ctx.fillRect(x + 7, y + 10, 3, 6);
           ctx.fillStyle = "#687050"; ctx.fillRect(x + 4, y + 5, 2, 2);
+          // violet trunk rim highlight
+          ctx.fillStyle = "#6a5a8a"; ctx.fillRect(x + 7, y + 1, 1, 3);
         } else if (type === "rock") {
-          ctx.fillStyle = "#343b31"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#3a3a4a"; ctx.fillRect(x, y, TILE, TILE);
           ctx.fillStyle = "#626451"; ctx.fillRect(x + 4, y + 5, 8, 8); ctx.fillRect(x + 6, y + 3, 5, 2);
           ctx.fillStyle = "#81816a"; ctx.fillRect(x + 5, y + 5, 3, 2);
+          ctx.fillStyle = "#5a5a7a"; ctx.fillRect(x + 2, y + 2, 3, 3); ctx.fillRect(x + 11, y + 9, 2, 2);
         } else if (type === "stone") {
-          ctx.fillStyle = "#565647"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#6a6957"; ctx.fillRect(x + 1, y + 1, 13, 13);
-          ctx.fillStyle = "#46483c"; ctx.fillRect(x + 1, y + 7, 14, 1); ctx.fillRect(x + 7, y + 1, 1, 6);
-          if (r > .7) { ctx.fillStyle = "#596448"; ctx.fillRect(x + 2, y + 10, 4, 3); }
+          ctx.fillStyle = "#4a4a5a"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#6a6977"; ctx.fillRect(x + 1, y + 1, 13, 13);
+          ctx.fillStyle = "#5a5a68"; ctx.fillRect(x + 1, y + 7, 14, 1); ctx.fillRect(x + 7, y + 1, 1, 6);
+          if (r > .7) { ctx.fillStyle = "#5a5040"; ctx.fillRect(x + 2, y + 10, 4, 3); }
         } else if (type === "pillar") {
           ctx.fillStyle = "#47483c"; ctx.fillRect(x, y, TILE, TILE);
           ctx.fillStyle = "#85816a"; ctx.fillRect(x + 2, y + 1, 11, 12); ctx.fillStyle = "#a19a78"; ctx.fillRect(x + 4, y + 2, 6, 8);
@@ -728,18 +848,19 @@
         } else if (type === "crack") {
           ctx.fillStyle = "#514c3b"; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = "#242620"; ctx.fillRect(x + 4, y + 4, 1, 7); ctx.fillRect(x + 4, y + 10, 7, 1); ctx.fillRect(x + 10, y + 10, 1, 4);
         } else if (type === "wall") {
-          ctx.fillStyle = "#282a24"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#3a3d33"; ctx.fillRect(x + 1, y + 1, 14, 14);
-          ctx.fillStyle = "#1e201a"; ctx.fillRect(x + 1, y + 7, 14, 1); ctx.fillRect(x + 7, y + 1, 1, 6);
+          ctx.fillStyle = "#2a2a38"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#3a3a4a"; ctx.fillRect(x + 1, y + 1, 14, 14);
+          ctx.fillStyle = "#1e1e28"; ctx.fillRect(x + 1, y + 7, 14, 1); ctx.fillRect(x + 7, y + 1, 1, 6);
         } else if (type === "bookshelf") {
-          ctx.fillStyle = "#2a2620"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#1c2019"; ctx.fillRect(x, y, TILE, TILE);
           for (let i = 0; i < 4; i++) { ctx.fillStyle = ["#4a3a2a", "#5a4a3a", "#3a3a4a", "#4a4a3a"][i]; ctx.fillRect(x + 2, y + 2 + i * 3, 12, 2); }
-          ctx.fillStyle = "#6a5a3a"; ctx.fillRect(x + 5, y + 5, 6, 6);
+          ctx.fillStyle = "#8f7e68"; ctx.fillRect(x + 5, y + 5, 6, 6);
         } else if (type === "rune") {
           ctx.fillStyle = "#2a2822"; ctx.fillRect(x, y, TILE, TILE);
-          ctx.fillStyle = "#c1a665"; ctx.globalAlpha = 0.4; ctx.fillRect(x + 6, y + 6, 4, 4); ctx.globalAlpha = 1;
+          ctx.fillStyle = "#e2b97a"; ctx.globalAlpha = 0.45; ctx.fillRect(x + 6, y + 6, 4, 4); ctx.globalAlpha = 1;
         } else if (type === "archive_floor") {
-          ctx.fillStyle = r > .5 ? "#2d2a24" : "#322f29"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = r > .5 ? "#2d2832" : "#322e38"; ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = "#4a3a5a"; ctx.fillRect(x + 3, y + 3, 1, 1); ctx.fillRect(x + 12, y + 12, 1, 1);
           if (r > .85) { ctx.fillStyle = "#4a4538"; ctx.fillRect(x + 5, y + 5, 3, 3); }
         } else {
           ctx.fillStyle = "#242b29"; ctx.fillRect(x, y, TILE, TILE); ctx.fillStyle = "#2f3b37"; ctx.fillRect(x + 2, y + 4, 5, 1);
@@ -906,12 +1027,20 @@
       ctx.fillStyle = p.type === "skill" ? "#fff8d0" : "#e6ce8a"; ctx.fillRect(x - 1, y - 5, 2, 2);
     }
     for (const e of enemies) if (!e.dead) {
-      if (e.telegraph > 0) {
-        const alpha = .3 + Math.sin(performance.now() / 65) * .25;
-        ctx.fillStyle = `rgba(185,65,53,${alpha})`; ctx.beginPath(); ctx.arc(e.x - camX, e.y - camY, 20, 0, Math.PI * 2); ctx.fill();
+      // Enrage glow for Berserker when enraged
+      if (e.type === "berserker" && e.enraged) {
+        ctx.fillStyle = `rgba(255,69,67,0.15 + Math.sin(performance.now() / 80) * 0.1)`; 
+        ctx.beginPath(); ctx.arc(e.x - camX, e.y - camY, 22, 0, Math.PI * 2); ctx.fill();
       }
+      // Shield arc for Sentinel when shielded
       if (e.shielded) {
-        ctx.fillStyle = `rgba(193,166,101,${.1 + Math.sin(performance.now() / 50) * .05})`; ctx.beginPath(); ctx.arc(e.x - camX, e.y - camY, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(193,166,101,${.1 + Math.sin(performance.now() / 50) * .05})`; 
+        ctx.beginPath(); ctx.arc(e.x - camX, e.y - camY, 18, 0, Math.PI * 2); ctx.fill();
+      }
+      // Ghost teleport trail for Shade when teleport timer expired
+      if (e.type === "shade" && e.teleportTimer <= 0) {
+        ctx.fillStyle = `rgba(173,216,230,0.12 + Math.sin(performance.now() / 60) * 0.08)`; 
+        ctx.beginPath(); ctx.arc(e.x - camX, e.y - camY, 16, 0, Math.PI * 2); ctx.fill();
       }
       drawCharacter(e.x, e.y, e.direction, camX, camY, e.type, performance.now() / 200 + e.phase, e.hitFlash > 0, e.telegraph > 0);
       if (e.health < e.maxHealth) {
@@ -930,8 +1059,18 @@
       ctx.fillStyle = "#fff8d0"; ctx.beginPath(); ctx.arc(player.x - camX, player.y - camY - 5, 15, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
     }
-    const shade = area === "dungeon" ? .55 : area === "archives" ? .45 : .05 + Math.min(.13, Math.abs(Math.sin(performance.now() / 16000)) * .13);
-    ctx.fillStyle = `rgba(8,10,9,${shade})`; ctx.fillRect(0, 0, viewW, viewH);
+    if (area === "world") {
+      // Dusk twilight: violet/magenta gradient over the scene
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, "rgba(74,28,110,0.30)");
+      grad.addColorStop(0.45, "rgba(76,19,110,0.14)");
+      grad.addColorStop(1, "rgba(8,10,9,0.25)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
+    } else {
+      const shade = area === "dungeon" ? .55 : area === "archives" ? .45 : .05 + Math.min(.13, Math.abs(Math.sin(performance.now() / 16000)) * .13);
+      ctx.fillStyle = `rgba(8,10,9,${shade})`; ctx.fillRect(0, 0, viewW, viewH);
+    }
     if (screenFlash > 0) { ctx.globalAlpha = Math.min(0.3, screenFlash / 300); ctx.fillStyle = "#fff8d0"; ctx.fillRect(0, 0, viewW, viewH); ctx.globalAlpha = 1; }
     ctx.restore();
     drawMinimap();
@@ -943,11 +1082,11 @@
       const scale = 1.14, ox = mw / 2 - player.x / TILE * scale, oy = mh / 2 - player.y / TILE * scale;
       for (let ty = 0; ty < WORLD_H; ty += 2) for (let tx = 0; tx < WORLD_W; tx += 2) {
         const type = terrainAt(tx, ty);
-        if (type === "tree") miniCtx.fillStyle = "#26342b";
-        else if (type === "water") miniCtx.fillStyle = "#263d3b";
-        else if (type === "road") miniCtx.fillStyle = "#78684a";
-        else if (type === "stone" || type === "pillar") miniCtx.fillStyle = "#5e5e4d";
-        else miniCtx.fillStyle = "#35402d";
+        if (type === "tree") miniCtx.fillStyle = "#222838";
+        else if (type === "water") miniCtx.fillStyle = "#2a263a";
+        else if (type === "road") miniCtx.fillStyle = "#8a734f";
+        else if (type === "stone" || type === "pillar") miniCtx.fillStyle = "#4a4a5a";
+        else miniCtx.fillStyle = "#2b3a2c";
         const x = tx * scale + ox, y = ty * scale + oy;
         if (x > -3 && y > -3 && x < mw && y < mh) miniCtx.fillRect(x, y, 2.5, 2.5);
       }
