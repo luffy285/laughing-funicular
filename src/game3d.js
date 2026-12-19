@@ -31,41 +31,68 @@ function hash(x, y) {
   n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
   return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
 }
+function noise2d(x, y) {
+  // Simple 2D noise using hash for terrain variation
+  const n1 = hash(Math.floor(x), Math.floor(y));
+  const n2 = hash(Math.floor(x) + 1, Math.floor(y));
+  const n3 = hash(Math.floor(x), Math.floor(y) + 1);
+  const n4 = hash(Math.floor(x) + 1, Math.floor(y) + 1);
+  const fx = x - Math.floor(x);
+  const fy = y - Math.floor(y);
+  const interpolate = (a, b) => a * (1 - fy) + b * fy;
+  return n1 * (1 - fx) * (1 - fy) + n2 * fx * (1 - fy) + n3 * (1 - fx) * fy + n4 * fx * fy;
+}
 function inRect(x, y, rx, ry, rw, rh) { return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh; }
 
 function terrainAt(tx, ty, area) {
   if (area === "dungeon") {
-    if (tx < 7 || ty < 6 || tx > 92 || ty > 74) return "wall";
-    if ((tx === 26 || tx === 74) && ty > 12 && ty < 67) return "wall";
-    if (ty === 17 && tx > 26 && tx < 74) return "wall";
-    if (ty === 57 && tx > 26 && tx < 74 && (tx < 48 || tx > 52)) return "wall";
-    if (inRect(tx, ty, 15, 23, 3, 3) || inRect(tx, ty, 81, 47, 3, 3)) return "pillar";
-    if (hash(tx, ty) > .975) return "crack";
-    return "stone";
+    if (tx < 7 || ty < 6 || tx > 92 || ty > 74) return { type: "wall", height: 3 };
+    if ((tx === 26 || tx === 74) && ty > 12 && ty < 67) return { type: "wall", height: 3 };
+    if (ty === 17 && tx > 26 && tx < 74) return { type: "wall", height: 3 };
+    if (ty === 57 && tx > 26 && tx < 74 && (tx < 48 || tx > 52)) return { type: "wall", height: 3 };
+    if (inRect(tx, ty, 15, 23, 3, 3) || inRect(tx, ty, 81, 47, 3, 3)) return { type: "pillar", height: 3 };
+    if (hash(tx, ty) > .975) return { type: "crack", height: 0.5 };
+    return { type: "stone", height: 1 + noise2d(tx * 0.1, ty * 0.1) * 0.5 };
   }
   if (area === "archives") {
-    if (tx < 5 || ty < 5 || tx > 94 || ty > 75) return "wall";
-    if ((tx === 20 || tx === 79) && ty > 10 && ty < 70) return "wall";
-    if (ty === 15 && tx > 20 && tx < 80) return "wall";
-    if (ty === 60 && tx > 20 && tx < 80 && (tx < 48 || tx > 52)) return "wall";
-    if (inRect(tx, ty, 12, 25, 4, 4) || inRect(tx, ty, 84, 50, 4, 4) || inRect(tx, ty, 48, 38, 4, 4)) return "bookshelf";
-    if (hash(tx, ty) > .985) return "rune";
-    return "archive_floor";
+    if (tx < 5 || ty < 5 || tx > 94 || ty > 75) return { type: "wall", height: 3 };
+    if ((tx === 20 || tx === 79) && ty > 10 && ty < 70) return { type: "wall", height: 3 };
+    if (ty === 15 && tx > 20 && tx < 80) return { type: "wall", height: 3 };
+    if (ty === 60 && tx > 20 && tx < 80 && (tx < 48 || tx > 52)) return { type: "wall", height: 3 };
+    if (inRect(tx, ty, 12, 25, 4, 4) || inRect(tx, ty, 84, 50, 4, 4) || inRect(tx, ty, 48, 38, 4, 4)) return { type: "bookshelf", height: 2 };
+    if (hash(tx, ty) > .985) return { type: "rune", height: 0 };
+    return { type: "archive_floor", height: 0.2 };
   }
-  if (tx < 1 || ty < 1 || tx >= WORLD_W - 1 || ty >= WORLD_H - 1) return "water";
+  if (tx < 1 || ty < 1 || tx >= WORLD_W - 1 || ty >= WORLD_H - 1) return { type: "water", height: 0 };
+
   const road = Math.abs(ty - (40 + Math.sin(tx * .085) * 5 + Math.sin(tx * .037) * 7)) < 1.7;
   const chapelRoad = Math.abs(tx - (33 + Math.sin(ty * .09) * 4)) < 1.2 && ty > 45 && ty < 57;
-  if (road || chapelRoad || (Math.abs(tx - 55) < 1.4 && ty > 29 && ty < 39)) return "road";
-  if (inRect(tx, ty, 21, 48, 12, 12)) return hash(tx, ty) > .6 ? "stone" : "moss";
-  if (inRect(tx, ty, 21, 48, 12, 2) || inRect(tx, ty, 21, 58, 12, 2) || inRect(tx, ty, 21, 48, 2, 12) || inRect(tx, ty, 31, 48, 2, 12)) return "stone";
+  if (road || chapelRoad || (Math.abs(tx - 55) < 1.4 && ty > 29 && ty < 39)) return { type: "road", height: 0.1 };
+
+  // Height variation based on noise
+  const height = noise2d(tx * 0.15, ty * 0.15);
+
+  if (inRect(tx, ty, 21, 48, 12, 12)) return { type: hash(tx, ty) > .6 ? "stone" : "moss", height: -0.1 + height * 0.3 };
+  if (inRect(tx, ty, 21, 48, 12, 2) || inRect(tx, ty, 21, 58, 12, 2) || inRect(tx, ty, 21, 48, 2, 12) || inRect(tx, ty, 31, 48, 2, 12)) return { type: "stone", height: -0.1 + height * 0.3 };
+
   const forest = tx > 63 && ty > 12 && ty < 68;
   const bog = ty > 56 || tx < 18;
   const r = hash(tx, ty);
-  if (forest && r > .84) return "tree";
-  if (bog && r > .94) return "water";
-  if (r > .966) return "rock";
-  if (r > .91) return "moss";
-  return "grass";
+
+  // Bog water with height
+  if (bog && r > .94) return { type: "water", height: -0.2 };
+
+  // Rocks with height variation
+  if (r > .966) return { type: "rock", height: 0.3 + height * 0.4 };
+
+  // Moss
+  if (r > .91) return { type: "moss", height: -0.1 + height * 0.2 };
+
+  // Grass with height variation
+  if (forest && r > .84) return { type: "tree", height: 2 + height * 1.5 };
+
+  // Default grass with subtle height
+  return { type: "grass", height: -0.1 + height * 0.3 };
 }
 
 function isBlocked(x, y, radius = 0.5, area) {
@@ -73,7 +100,7 @@ function isBlocked(x, y, radius = 0.5, area) {
   for (const [ox, oy] of points) {
     const tx = Math.floor(x + ox), ty = Math.floor(y + oy);
     const terrain = terrainAt(tx, ty, area);
-    if (terrain === "wall" || terrain === "water" || terrain === "tree" || terrain === "rock" || terrain === "pillar" || terrain === "bookshelf") return true;
+    if (terrain.type === "wall" || terrain.type === "water" || terrain.type === "tree" || terrain.type === "rock" || terrain.type === "pillar" || terrain.type === "bookshelf") return true;
   }
   return false;
 }
@@ -284,7 +311,7 @@ export class AshenReach3D {
     // Ground plane
     const groundGeo = new THREE.PlaneGeometry(WORLD_W, WORLD_H, WORLD_W, WORLD_H);
     groundGeo.rotateX(-Math.PI / 2);
-    
+
     // Vertex colors for terrain variation
     const colors = [];
     const positions = groundGeo.attributes.position;
@@ -293,18 +320,18 @@ export class AshenReach3D {
       const z = positions.getZ(i);
       const tx = Math.floor(x + WORLD_W / 2);
       const ty = Math.floor(z + WORLD_H / 2);
-      const type = terrainAt(tx, ty, this.area);
+      const terrain = terrainAt(tx, ty, this.area);
       const r = hash(tx, ty);
-      
+
       let color;
-      if (type === "grass") color = new THREE.Color().setHSL(0.26, 0.22, 0.10 + r * 0.04);
-      else if (type === "moss") color = new THREE.Color(0x3e4930);
-      else if (type === "road") color = new THREE.Color(r > .75 ? 0x8a734f : 0x7a6040);
-      else if (type === "water") color = new THREE.Color(0x2a263a);
-      else if (type === "archive_floor") color = new THREE.Color(r > .5 ? 0x2d2832 : 0x322e38);
-      else if (type === "stone") color = new THREE.Color(0x4a4a5a);
+      if (terrain.type === "grass") color = new THREE.Color().setHSL(0.26, 0.22, 0.10 + r * 0.04);
+      else if (terrain.type === "moss") color = new THREE.Color(0x3e4930);
+      else if (terrain.type === "road") color = new THREE.Color(r > .75 ? 0x8a734f : 0x7a6040);
+      else if (terrain.type === "water") color = new THREE.Color(0x2a263a);
+      else if (terrain.type === "archive_floor") color = new THREE.Color(r > .5 ? 0x2d2832 : 0x322e38);
+      else if (terrain.type === "stone") color = new THREE.Color(0x4a4a5a);
       else color = new THREE.Color(0x242b29);
-      
+
       colors.push(color.r, color.g, color.b);
     }
     groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -337,30 +364,30 @@ export class AshenReach3D {
       bookshelf: { positions: [], scales: [] },
       water: { positions: [], scales: [] }
     };
-    
+
     for (let tx = 0; tx < WORLD_W; tx++) {
       for (let ty = 0; ty < WORLD_H; ty++) {
-        const type = terrainAt(tx, ty, this.area);
+        const terrain = terrainAt(tx, ty, this.area);
         const x = tx + 0.5;
         const z = ty + 0.5;
         const r = hash(tx, ty);
-        
-        if (type === "wall") {
+
+        if (terrain.type === "wall") {
           instances.wall.positions.push(x, 1.5, z);
           instances.wall.scales.push(1, 3, 1);
-        } else if (type === "tree") {
+        } else if (terrain.type === "tree") {
           instances.tree.positions.push(x, 0, z);
           instances.tree.scales.push(0.8 + r * 0.4, 2 + r * 3, 0.8 + r * 0.4);
-        } else if (type === "rock") {
+        } else if (terrain.type === "rock") {
           instances.rock.positions.push(x, 0, z);
           instances.rock.scales.push(0.6 + r * 0.8, 0.5 + r * 0.5, 0.6 + r * 0.8);
-        } else if (type === "pillar") {
+        } else if (terrain.type === "pillar") {
           instances.pillar.positions.push(x, 1.5, z);
           instances.pillar.scales.push(1, 3, 1);
-        } else if (type === "bookshelf") {
+        } else if (terrain.type === "bookshelf") {
           instances.bookshelf.positions.push(x, 1.2, z);
           instances.bookshelf.scales.push(1.2, 2.4, 1.2);
-        } else if (type === "water") {
+        } else if (terrain.type === "water") {
           instances.water.positions.push(x, 0.01, z);
           instances.water.scales.push(1, 0.02, 1);
         }
@@ -523,7 +550,10 @@ export class AshenReach3D {
         if (attempts < 30) {
           const roll = hash(i, 999);
           let type = roll < 0.3 ? "wolf" : roll < 0.55 ? "hollow" : roll < 0.75 ? "wraith" : roll < 0.9 ? "berserker" : "shade";
-          this.enemies.push(this.createEnemyMesh(makeEnemy(type, x, y, 1, this.area)));
+          // Use terrain height for enemy placement
+          const terrain = terrainAt(Math.floor(x), Math.floor(y), this.area);
+          const baseY = terrain.type === "water" ? -1 : terrain.height;
+          this.enemies.push(this.createEnemyMesh(makeEnemy(type, x, y + baseY, 1, this.area)));
         }
       }
     } else if (this.area === "dungeon") {
